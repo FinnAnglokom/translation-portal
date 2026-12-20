@@ -2,6 +2,8 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('portal:due-reminders')->dailyAt('08:00');
-Schedule::command('portal:purge-files')->dailyAt('02:30');
-Schedule::command('auth:clear-resets')->daily();
+$timezone = config('portal.schedule_timezone');
+
+Schedule::command('portal:due-reminders')->dailyAt('08:00')->timezone($timezone);
+Schedule::command('portal:purge-files')->dailyAt('02:30')->timezone($timezone);
+Schedule::command('auth:clear-resets')->daily()->timezone($timezone);

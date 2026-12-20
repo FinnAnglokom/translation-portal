@@ -9,6 +9,12 @@ return [
     */
     'files_disk' => env('PORTAL_FILES_DISK', 'private'),
 
+    /*
+    | Time zone for scheduled reminders and clean-up, so they keep to local
+    | office hours through summer time changes.
+    */
+    'schedule_timezone' => env('PORTAL_SCHEDULE_TIMEZONE', 'Europe/Dublin'),
+
     'retention_days' => (int) env('PORTAL_RETENTION_DAYS', 90),
 
     'max_upload_mb' => (int) env('PORTAL_MAX_UPLOAD_MB', 2048),
