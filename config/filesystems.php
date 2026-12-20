@@ -30,6 +30,26 @@ return [
 
     'disks' => [
 
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/portal-files'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
+        'files_cloud' => [
+            'driver' => 's3',
+            'key' => env('FILES_CLOUD_KEY'),
+            'secret' => env('FILES_CLOUD_SECRET'),
+            'region' => env('FILES_CLOUD_REGION', 'auto'),
+            'bucket' => env('FILES_CLOUD_BUCKET'),
+            'endpoint' => env('FILES_CLOUD_ENDPOINT'),
+            'use_path_style_endpoint' => (bool) env('FILES_CLOUD_PATH_STYLE', true),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
