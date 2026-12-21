@@ -8,7 +8,7 @@
     <label class="dropzone">
         <input type="file" multiple accept="{{ collect(config('portal.allowed_extensions'))->map(fn ($e) => '.'.$e)->implode(',') }}">
         <strong>{{ $label ?? 'Choose files' }}</strong>
-        <span class="muted">or drag them here. Transit .PPF packages, Office, PDF, XLIFF and ZIP files up to {{ number_format(config('portal.max_upload_mb') / 1024, 0) }} GB each.</span>
+        <span class="muted">or drag them here. Transit .PPF and .TPF packages, Office, PDF, XLIFF and ZIP files up to {{ number_format(config('portal.max_upload_mb') / 1024, 0) }} GB each.</span>
     </label>
     <ul class="upload-list"></ul>
 </div>

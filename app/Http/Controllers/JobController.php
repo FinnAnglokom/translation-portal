@@ -90,7 +90,7 @@ class JobController extends Controller
 
         if (empty($validated['source_language']) || empty($validated['target_language'])) {
             foreach ($uploads as $upload) {
-                if (strtolower(pathinfo($upload->original_name, PATHINFO_EXTENSION)) !== 'ppf') {
+                if (! in_array(strtolower(pathinfo($upload->original_name, PATHINFO_EXTENSION)), ['ppf', 'tpf'], true)) {
                     continue;
                 }
 

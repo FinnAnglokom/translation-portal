@@ -145,6 +145,28 @@ class JobWorkflowTest extends TestCase
         Notification::assertNotSentTo($otherManager, JobUpdate::class);
     }
 
+    public function test_linguist_can_send_back_a_transit_tpf_package(): void
+    {
+        $linguist = User::factory()->create();
+        $job = TranslationJob::factory()->assignedTo($linguist, JobStatus::InReview)->create();
+        $upload = $this->uploadFile($linguist, base_path('tests/fixtures/sample.ppf'), 'ENG_00_U00955037.TPF');
+
+        $this->actingAs($linguist)->post(route('jobs.review', $job), ['uploads' => [$upload]])->assertRedirect();
+
+        $this->assertSame('ENG_00_U00955037.TPF', $job->files()->where('kind', FileKind::Reviewed)->sole()->original_name);
+        $this->assertSame(JobStatus::Reviewed, $job->fresh()->status);
+    }
+
+    public function test_language_pair_is_read_from_a_tpf_package(): void
+    {
+        $manager = User::factory()->projectManager()->create();
+        $upload = $this->uploadFile($manager, base_path('tests/fixtures/sample.ppf'), 'returned.tpf');
+
+        $this->actingAs($manager)->post('/jobs', ['title' => 'From TPF', 'uploads' => [$upload]])->assertRedirect();
+
+        $this->assertSame('EN-GB', TranslationJob::sole()->target_language);
+    }
+
     public function test_disallowed_file_types_are_refused(): void
     {
         $manager = User::factory()->projectManager()->create();

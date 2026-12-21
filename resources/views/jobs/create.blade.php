@@ -13,7 +13,7 @@
             <label>Target language<input type="text" name="target_language" value="{{ old('target_language') }}" placeholder="e.g. EN-GB" maxlength="20"></label>
             <label>Due date<input type="date" name="due_on" value="{{ old('due_on') }}" min="{{ now()->toDateString() }}"></label>
         </div>
-        <p class="muted hint">Leave the languages empty for a Transit .PPF package: they are read from the package.</p>
+        <p class="muted hint">Leave the languages empty for a Transit .PPF or .TPF package: they are read from the package.</p>
 
         <label>Instructions for the linguist <small>(optional)</small><textarea name="instructions" rows="4" maxlength="5000">{{ old('instructions') }}</textarea></label>
 

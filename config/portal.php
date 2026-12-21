@@ -26,7 +26,7 @@ return [
     'chunk_size_mb' => (int) env('PORTAL_CHUNK_SIZE_MB', 5),
 
     'allowed_extensions' => [
-        'ppf', 'zip',
+        'ppf', 'tpf', 'zip',
         'docx', 'xlsx', 'pptx', 'pdf',
         'xlf', 'xliff', 'sdlxliff', 'mqxliff', 'tmx',
         'srt', 'vtt',

@@ -1,6 +1,6 @@
 # Majenta review portal
 
-A small Laravel app where Majenta project managers hand translation files (mainly Transit NXT `.PPF` packages) to a named linguist for review, and get the reviewed file back.
+A small Laravel app where Majenta project managers hand translation files (mainly Transit NXT `.PPF` and `.TPF` packages) to a named linguist for review, and get the reviewed file back.
 
 - **Roles:** admin, project manager, linguist. Linguists only see jobs assigned to them.
 - **Job flow:** created → assigned → accepted (in review) → reviewed file in → closed. A linguist can decline (the job returns to the project manager), and a project manager can send a reviewed file back with a note.
