@@ -31,11 +31,13 @@ class JobController extends Controller
             'language' => ['nullable', 'string', 'max:20'],
             'q' => ['nullable', 'string', 'max:100'],
             'show' => ['nullable', Rule::in(['open', 'all'])],
+            'due' => ['nullable', Rule::in(['overdue', 'today', 'week'])],
         ]);
 
         $jobs = TranslationJob::query()
             ->visibleTo($user)
             ->with(['linguist', 'projectManager'])
+            ->when($filters['due'] ?? null, fn ($query, $window) => $query->due($window))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when(! isset($filters['status']) && ($filters['show'] ?? 'open') === 'open', fn ($query) => $query->whereIn('status', JobStatus::open()))
             ->when($user->managesJobs() && ($filters['linguist'] ?? null), fn ($query, $id) => $query->where('linguist_id', $id))
@@ -49,8 +51,12 @@ class JobController extends Controller
             ->paginate(25)
             ->withQueryString();
 
+        $deadlines = collect(['overdue', 'today', 'week'])
+            ->mapWithKeys(fn (string $window): array => [$window => TranslationJob::query()->visibleTo($user)->due($window)->count()]);
+
         return view('jobs.index', [
             'jobs' => $jobs,
+            'deadlines' => $deadlines,
             'filters' => $filters,
             'linguists' => $user->managesJobs() ? User::activeLinguists()->get() : collect(),
         ]);

@@ -8,6 +8,21 @@
         @endcan
     </div>
 
+    <nav class="deadline-bar" aria-label="Deadlines">
+        <a href="{{ route('jobs.index', ['due' => 'overdue']) }}" @class(['deadline-tile', 'tile-overdue', 'tile-zero' => $deadlines['overdue'] === 0, 'selected' => ($filters['due'] ?? '') === 'overdue'])>
+            <strong>{{ $deadlines['overdue'] }}</strong><span>Overdue</span>
+        </a>
+        <a href="{{ route('jobs.index', ['due' => 'today']) }}" @class(['deadline-tile', 'tile-today', 'tile-zero' => $deadlines['today'] === 0, 'selected' => ($filters['due'] ?? '') === 'today'])>
+            <strong>{{ $deadlines['today'] }}</strong><span>Due today</span>
+        </a>
+        <a href="{{ route('jobs.index', ['due' => 'week']) }}" @class(['deadline-tile', 'tile-week', 'tile-zero' => $deadlines['week'] === 0, 'selected' => ($filters['due'] ?? '') === 'week'])>
+            <strong>{{ $deadlines['week'] }}</strong><span>Due in the next 7 days</span>
+        </a>
+        @if ($filters['due'] ?? null)
+            <a href="{{ route('jobs.index') }}" class="deadline-clear">Show all jobs</a>
+        @endif
+    </nav>
+
     <form class="filters" method="GET">
         <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search title or client reference">
         <select name="status">
@@ -37,12 +52,12 @@
             </thead>
             <tbody>
                 @foreach ($jobs as $job)
-                    <tr>
+                    <tr @class(['row-overdue' => $job->isOverdue()])>
                         <td><a href="{{ route('jobs.show', $job) }}"><strong>{{ $job->title }}</strong></a>@if ($job->client_reference)<div class="muted">{{ $job->client_reference }}</div>@endif</td>
                         <td>{{ $job->languagePair() }}</td>
                         <td><span class="badge badge-{{ $job->status->value }}">{{ $job->status->label() }}</span></td>
                         @unless (auth()->user()->isLinguist())<td>{{ $job->linguist?->name ?? '—' }}</td>@endunless
-                        <td @class(['overdue' => $job->isOverdue()])>{{ $job->due_on?->format('j M Y') ?? '—' }}</td>
+                        <td class="nowrap">@include('partials.deadline')</td>
                     </tr>
                 @endforeach
             </tbody>

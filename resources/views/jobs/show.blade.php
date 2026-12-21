@@ -15,11 +15,18 @@
         <span class="badge badge-{{ $job->status->value }} badge-large">{{ $job->status->label() }}</span>
     </div>
 
+    @if ($job->deadlineState())
+        <div class="deadline-banner deadline-banner-{{ $job->deadlineState() }}" role="status">
+            <strong>{{ $job->deadlineLabel() }}</strong>
+            <span>Deadline {{ $job->due_on->format('l j F Y') }}</span>
+        </div>
+    @endif
+
     <div class="grid">
         <section class="card">
             <dl class="details">
                 <dt>Languages</dt><dd>{{ $job->languagePair() }}</dd>
-                <dt>Due</dt><dd @class(['overdue' => $job->isOverdue()])>{{ $job->due_on?->format('j M Y') ?? 'No due date' }}</dd>
+                <dt>Due</dt><dd @class(['overdue' => $job->isOverdue()])>{{ $job->due_on?->format('D j M Y') ?? 'No due date' }}</dd>
                 @if ($job->client_reference)<dt>Client reference</dt><dd>{{ $job->client_reference }}</dd>@endif
                 <dt>Project manager</dt><dd>{{ $job->projectManager->name }}</dd>
                 <dt>Linguist</dt><dd>{{ $job->linguist?->name ?? 'Not assigned' }}</dd>

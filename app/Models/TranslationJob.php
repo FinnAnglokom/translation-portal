@@ -78,11 +78,80 @@ class TranslationJob extends Model
         return (int) $this->files()->where('kind', $kind)->max('version') + 1;
     }
 
+    /**
+     * Statuses in which the deadline still matters.
+     *
+     * @return list<JobStatus>
+     */
+    public static function deadlineStatuses(): array
+    {
+        return [JobStatus::Unassigned, JobStatus::Assigned, JobStatus::InReview];
+    }
+
+    /**
+     * Whole days until the due date: negative when overdue, null when no deadline applies.
+     */
+    public function daysUntilDue(): ?int
+    {
+        if ($this->due_on === null || ! in_array($this->status, self::deadlineStatuses(), true)) {
+            return null;
+        }
+
+        return (int) today()->diffInDays($this->due_on->copy()->startOfDay(), false);
+    }
+
     public function isOverdue(): bool
     {
-        return $this->due_on !== null
-            && $this->due_on->endOfDay()->isPast()
-            && in_array($this->status, [JobStatus::Assigned, JobStatus::InReview], true);
+        $days = $this->daysUntilDue();
+
+        return $days !== null && $days < 0;
+    }
+
+    /**
+     * How urgent the deadline is: overdue, today, soon (within 2 days), later, or null.
+     */
+    public function deadlineState(): ?string
+    {
+        $days = $this->daysUntilDue();
+
+        return match (true) {
+            $days === null => null,
+            $days < 0 => 'overdue',
+            $days === 0 => 'today',
+            $days <= 2 => 'soon',
+            default => 'later',
+        };
+    }
+
+    public function deadlineLabel(): ?string
+    {
+        $days = $this->daysUntilDue();
+
+        return match (true) {
+            $days === null => null,
+            $days === -1 => '1 day overdue',
+            $days < 0 => abs($days).' days overdue',
+            $days === 0 => 'Due today',
+            $days === 1 => 'Due tomorrow',
+            default => "Due in {$days} days",
+        };
+    }
+
+    /**
+     * Limit the query to jobs whose deadline falls in the given window.
+     *
+     * @param  Builder<TranslationJob>  $query
+     */
+    public function scopeDue(Builder $query, string $window): void
+    {
+        $query->whereIn('status', self::deadlineStatuses())->whereNotNull('due_on');
+
+        match ($window) {
+            'overdue' => $query->whereDate('due_on', '<', today()),
+            'today' => $query->whereDate('due_on', today()),
+            'week' => $query->whereDate('due_on', '>', today())->whereDate('due_on', '<=', today()->addDays(7)),
+            default => null,
+        };
     }
 
     /**

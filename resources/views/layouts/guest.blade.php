@@ -6,7 +6,7 @@
     <title>{{ $title ?? 'Sign in' }} · Majenta</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=poppins:500,600|mulish:400,600,700" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/portal.css') }}?v=2">
 </head>
 <body class="guest">
     <div class="guest-hero">
