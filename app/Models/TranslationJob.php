@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['title', 'client_reference', 'source_language', 'target_language', 'due_on', 'instructions', 'project_manager_id'])]
+#[Fillable(['title', 'client_reference', 'order_type', 'activity', 'check_pretranslated', 'source_language', 'target_language', 'due_on', 'due_time', 'due_timezone', 'instructions', 'project_manager_id'])]
 class TranslationJob extends Model
 {
     /** @use HasFactory<TranslationJobFactory> */
@@ -25,7 +25,10 @@ class TranslationJob extends Model
     {
         return [
             'status' => JobStatus::class,
+            'raw_lines' => 'array',
+            'rev1_lines' => 'integer',
             'due_on' => 'date',
+            'check_pretranslated' => 'boolean',
             'assigned_at' => 'datetime',
             'accepted_at' => 'datetime',
             'reviewed_at' => 'datetime',
@@ -66,6 +69,89 @@ class TranslationJob extends Model
     public function activity(): HasMany
     {
         return $this->hasMany(ActivityLog::class)->latest('created_at');
+    }
+
+    /**
+     * Totals from the Transit packages sent for review (the newest version of each file name).
+     *
+     * @return array{files: int, segments: int, words: int, characters: int}|null
+     */
+    public function sourceStatistics(): ?array
+    {
+        $packages = $this->files
+            ->where('kind', FileKind::Source)
+            ->whereNotNull('stats')
+            ->sortByDesc('version')
+            ->unique('original_name');
+
+        if ($packages->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'files' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['files'] ?? 0),
+            'segments' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['segments'] ?? 0),
+            'words' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['words'] ?? 0),
+            'characters' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['characters'] ?? 0),
+        ];
+    }
+
+    /**
+     * The delivery deadline as shown to people, e.g. "29.12.2026 12:00 MEZ/CET".
+     */
+    public function deliveryDeadline(): ?string
+    {
+        if ($this->due_on === null) {
+            return null;
+        }
+
+        $text = $this->due_on->format('d.m.Y');
+
+        if ($this->due_time) {
+            $zones = config('portal.deadline_timezones');
+            $text .= ' '.substr((string) $this->due_time, 0, 5).' '.($zones[$this->due_timezone] ?? $this->due_timezone ?? '');
+        }
+
+        return trim($text);
+    }
+
+    public function hasBillingStatistics(): bool
+    {
+        return $this->raw_lines !== null;
+    }
+
+    /**
+     * One row per Transit match category: label, rate, raw lines and lines to be billed.
+     *
+     * @return list<array{key: string, label: string, rate: int, footnote: bool, raw: float, billed: float}>
+     */
+    public function billingRows(): array
+    {
+        $rows = [];
+
+        foreach (config('portal.billing_categories') as $key => $category) {
+            $raw = (float) ($this->raw_lines[$key] ?? 0);
+            $rows[] = [
+                'key' => $key,
+                'label' => $category['label'],
+                'rate' => (int) $category['rate'],
+                'footnote' => (bool) $category['service_only_if_billed'],
+                'raw' => $raw,
+                'billed' => round($raw * $category['rate'] / 100, 2),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Total lines to be billed for translation, rounded up to a whole line.
+     */
+    public function translationLinesToBill(): int
+    {
+        $total = array_sum(array_column($this->billingRows(), 'billed'));
+
+        return (int) ceil(round($total, 2));
     }
 
     public function languagePair(): string

@@ -76,6 +76,7 @@ class JobWorkflowTest extends TestCase
 
         $sourceFile = JobFile::sole();
         $this->assertSame(filesize($fixture), $sourceFile->size);
+        $this->assertSame(['files' => 15, 'segments' => 100, 'words' => 335, 'characters' => 3095], $sourceFile->stats);
         Storage::disk('private')->assertExists($sourceFile->path);
         $this->assertSame(md5_file($fixture), md5(Storage::disk('private')->get($sourceFile->path)));
 

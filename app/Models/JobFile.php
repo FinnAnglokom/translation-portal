@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Number;
 
-#[Fillable(['translation_job_id', 'kind', 'version', 'original_name', 'disk', 'path', 'size', 'note', 'uploaded_by'])]
+#[Fillable(['translation_job_id', 'kind', 'version', 'original_name', 'disk', 'path', 'size', 'stats', 'note', 'uploaded_by'])]
 class JobFile extends Model
 {
     /**
@@ -19,6 +19,7 @@ class JobFile extends Model
         return [
             'kind' => FileKind::class,
             'purged_at' => 'datetime',
+            'stats' => 'array',
         ];
     }
 

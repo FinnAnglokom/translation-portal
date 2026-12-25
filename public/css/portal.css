@@ -145,3 +145,12 @@ tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
 .deadline-banner-today { background: #f2a516; color: #2b1a00; }
 .deadline-banner-soon { background: #fdf1dc; color: var(--warn); }
 .deadline-banner-later { background: #e8eefc; color: #2848a8; }
+
+/* Statistics and billing */
+.num { text-align: right; white-space: nowrap; }
+.stats-table tfoot td { background: #dff3e4; color: #145c32; font-weight: 700; border-top: 1px solid var(--border); }
+.stats-card p.muted { margin: 6px 0 0; }
+.stats-input input { max-width: 140px; text-align: right; }
+.details dd.highlight { color: var(--primary); }
+details.field > summary small { font-weight: 400; color: var(--muted); }
+.table th.num, .table td.num { text-align: right; }

@@ -32,6 +32,7 @@ Route::middleware(['auth', 'active', 'privacy'])->group(function () {
     Route::get('jobs/create', [JobController::class, 'create'])->name('jobs.create');
     Route::post('jobs', [JobController::class, 'store'])->name('jobs.store');
     Route::get('jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
+    Route::post('jobs/{job}/statistics', [JobController::class, 'updateStatistics'])->name('jobs.statistics');
     Route::post('jobs/{job}/assign', [JobController::class, 'assign'])->name('jobs.assign');
     Route::post('jobs/{job}/files', [JobController::class, 'addFiles'])->name('jobs.files.store');
     Route::post('jobs/{job}/accept', [JobController::class, 'accept'])->name('jobs.accept');

@@ -25,6 +25,31 @@ return [
     */
     'chunk_size_mb' => (int) env('PORTAL_CHUNK_SIZE_MB', 5),
 
+    /*
+    | Transit match categories shown in a job's "Statistics and billing details",
+    | with the share of the line rate paid for each. Lines to be billed are the
+    | raw lines times the rate; the translation total is rounded up to a whole line.
+    | "service_only_if_billed" adds the footnote that the work is only done when
+    | that category's lines to be billed are above zero.
+    */
+    'billing_categories' => [
+        'not_translated' => ['label' => 'Not translated', 'rate' => 100, 'service_only_if_billed' => false],
+        'check_pretranslation' => ['label' => 'Check pretranslation', 'rate' => 25, 'service_only_if_billed' => true],
+        'pretranslated' => ['label' => 'Pretranslated', 'rate' => 12, 'service_only_if_billed' => true],
+        'fuzzy_70_100' => ['label' => '70-100% matches', 'rate' => 50, 'service_only_if_billed' => false],
+        'internal_repetitions' => ['label' => 'Int. repetitions found', 'rate' => 12, 'service_only_if_billed' => true],
+    ],
+
+    /*
+    | Time zones a project manager can pick for a delivery time, with the label
+    | shown after the time. The first one is the default.
+    */
+    'deadline_timezones' => [
+        'Europe/Berlin' => 'MEZ/CET',
+        'Europe/Dublin' => 'Irish time',
+        'UTC' => 'UTC',
+    ],
+
     'allowed_extensions' => [
         'ppf', 'tpf', 'zip',
         'docx', 'xlsx', 'pptx', 'pdf',

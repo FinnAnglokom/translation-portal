@@ -86,6 +86,7 @@ class JobFileStore
             'disk' => $disk,
             'path' => $path,
             'size' => $upload->size,
+            'stats' => in_array($extension, ['ppf', 'tpf'], true) ? TransitPackageReader::statistics($local) : null,
             'note' => $note,
             'uploaded_by' => $user->id,
         ]);

@@ -18,16 +18,22 @@
     @if ($job->deadlineState())
         <div class="deadline-banner deadline-banner-{{ $job->deadlineState() }}" role="status">
             <strong>{{ $job->deadlineLabel() }}</strong>
-            <span>Deadline {{ $job->due_on->format('l j F Y') }}</span>
+            <span>Delivery deadline {{ $job->deliveryDeadline() }} ({{ $job->due_on->format('l') }})</span>
         </div>
     @endif
 
     <div class="grid">
         <section class="card">
             <dl class="details">
-                <dt>Languages</dt><dd>{{ $job->languagePair() }}</dd>
-                <dt>Due</dt><dd @class(['overdue' => $job->isOverdue()])>{{ $job->due_on?->format('D j M Y') ?? 'No due date' }}</dd>
-                @if ($job->client_reference)<dt>Client reference</dt><dd>{{ $job->client_reference }}</dd>@endif
+                <dt>Order title</dt><dd>{{ $job->title }}</dd>
+                @if ($job->client_reference)<dt>Order number</dt><dd>{{ $job->client_reference }}</dd>@endif
+                @if ($job->order_type)<dt>Order type</dt><dd>{{ $job->order_type }}</dd>@endif
+                <dt>Source language</dt><dd>{{ $job->source_language }}</dd>
+                <dt>Target language</dt><dd>{{ $job->target_language }}</dd>
+                @if ($job->hasBillingStatistics())<dt>Billing</dt><dd><a href="#statistics">See statistics</a></dd>@endif
+                @if ($job->activity)<dt>Activity</dt><dd class="highlight">{{ $job->activity }}</dd>@endif
+                @if ($job->check_pretranslated !== null)<dt>Check 100% pretranslated segments?</dt><dd class="highlight">{{ $job->check_pretranslated ? 'Yes' : 'No' }}</dd>@endif
+                <dt>Delivery deadline</dt><dd @class(['overdue' => $job->isOverdue()])>{{ $job->deliveryDeadline() ?? 'No deadline' }}</dd>
                 <dt>Project manager</dt><dd>{{ $job->projectManager->name }}</dd>
                 <dt>Linguist</dt><dd>{{ $job->linguist?->name ?? 'Not assigned' }}</dd>
             </dl>
@@ -125,10 +131,29 @@
         </section>
     </div>
 
+    <div id="statistics">
+        @if ($job->hasBillingStatistics())
+            @include('partials.statistics-table')
+        @endif
+        @can('manage', $job)
+            <details class="card">
+                <summary>{{ $job->hasBillingStatistics() ? 'Edit statistics' : 'Add statistics and billing details' }}</summary>
+                <form method="POST" action="{{ route('jobs.statistics', $job) }}" class="form">
+                    @csrf
+                    @include('partials.statistics-inputs', ['job' => $job])
+                    <button class="button button-quiet">Save statistics</button>
+                </form>
+            </details>
+        @endcan
+    </div>
+
     <section class="card">
         <h2>Files</h2>
         @if (! $canDownload)
             <p class="muted">Accept the job to download its files.</p>
+        @endif
+        @if ($packageStats = $job->sourceStatistics())
+            <p class="muted">Transit package contents: {{ $packageStats['files'] }} files, {{ number_format($packageStats['segments']) }} segments, {{ number_format($packageStats['words']) }} source words.</p>
         @endif
         <table class="table">
             <thead><tr><th>File</th><th>Type</th><th>Version</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>

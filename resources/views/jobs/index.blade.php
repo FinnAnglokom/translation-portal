@@ -24,7 +24,7 @@
     </nav>
 
     <form class="filters" method="GET">
-        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search title or client reference">
+        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search title or order number">
         <select name="status">
             <option value="">All open jobs</option>
             @foreach (App\Enums\JobStatus::cases() as $status)

@@ -83,6 +83,95 @@ class TransitPackageReader
         ];
     }
 
+    /**
+     * Count the files, segments, source words and source characters in a package.
+     *
+     * The target language folder is named in the project file (for example
+     * "Dir=0x0809|.\ENG\"), and the source files are the other language files
+     * in the package. Each language file is UTF-16 Transit XML with <Seg> elements.
+     *
+     * @return array{files: int, segments: int, words: int, characters: int}|null
+     */
+    public static function statistics(string $path): ?array
+    {
+        $zip = new ZipArchive;
+
+        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
+            return null;
+        }
+
+        try {
+            $entries = [];
+            $targetExtension = null;
+
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $name = (string) $zip->getNameIndex($index);
+
+                if (str_contains($name, '/') || str_contains($name, '\\') || str_starts_with($name, '$')) {
+                    continue;
+                }
+
+                $extension = strtoupper(pathinfo($name, PATHINFO_EXTENSION));
+
+                if ($extension === 'PRJ') {
+                    $contents = (string) $zip->getFromIndex($index, 1024 * 1024);
+                    if (preg_match('/^Dir=[^|]*\|\.?\\\\?([A-Z]{3})/mi', $contents, $match)) {
+                        $targetExtension = strtoupper($match[1]);
+                    }
+
+                    continue;
+                }
+
+                if (in_array($extension, ['FFD', 'COD', ''], true)) {
+                    continue;
+                }
+
+                $entries[$extension][] = $index;
+            }
+
+            unset($entries[$targetExtension]);
+
+            if ($entries === []) {
+                return null;
+            }
+
+            uasort($entries, fn (array $a, array $b): int => count($b) <=> count($a));
+            $sourceFiles = reset($entries);
+
+            $totals = ['files' => 0, 'segments' => 0, 'words' => 0, 'characters' => 0];
+
+            foreach ($sourceFiles as $index) {
+                $raw = $zip->getFromIndex($index);
+
+                if ($raw === false) {
+                    continue;
+                }
+
+                $xml = str_starts_with($raw, "\xFF\xFE") || str_starts_with($raw, "\xFE\xFF")
+                    ? mb_convert_encoding($raw, 'UTF-8', 'UTF-16')
+                    : $raw;
+
+                if (! str_contains($xml, '<Transit')) {
+                    continue;
+                }
+
+                $totals['files']++;
+                preg_match_all('/<Seg\b[^>]*>(.*?)<\/Seg>/s', $xml, $segments);
+
+                foreach ($segments[1] as $segment) {
+                    $text = trim(html_entity_decode(preg_replace('/<[^>]+>/', ' ', $segment), ENT_QUOTES | ENT_XML1, 'UTF-8'));
+                    $totals['segments']++;
+                    $totals['words'] += preg_match_all("/[\\p{L}\\p{N}][\\p{L}\\p{N}'\\-.\\/]*/u", $text);
+                    $totals['characters'] += mb_strlen(preg_replace('/\s+/u', ' ', $text));
+                }
+            }
+
+            return $totals['files'] > 0 ? $totals : null;
+        } finally {
+            $zip->close();
+        }
+    }
+
     private static function tag(int $code): string
     {
         return self::LANGUAGE_CODES[$code] ?? (string) $code;
