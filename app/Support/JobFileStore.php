@@ -80,6 +80,7 @@ class JobFileStore
         }
 
         $file = $job->files()->create([
+            'job_order_id' => $job->orderForFileName($upload->original_name)?->id,
             'kind' => $kind,
             'version' => $job->nextVersion($kind),
             'original_name' => $upload->original_name,

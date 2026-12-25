@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Number;
 
-#[Fillable(['translation_job_id', 'kind', 'version', 'original_name', 'disk', 'path', 'size', 'stats', 'note', 'uploaded_by'])]
+#[Fillable(['translation_job_id', 'job_order_id', 'kind', 'version', 'original_name', 'disk', 'path', 'size', 'stats', 'note', 'uploaded_by'])]
 class JobFile extends Model
 {
     /**
@@ -29,6 +29,14 @@ class JobFile extends Model
     public function job(): BelongsTo
     {
         return $this->belongsTo(TranslationJob::class, 'translation_job_id');
+    }
+
+    /**
+     * @return BelongsTo<JobOrder, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(JobOrder::class, 'job_order_id');
     }
 
     /**

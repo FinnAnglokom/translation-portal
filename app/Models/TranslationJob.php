@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
-#[Fillable(['title', 'client_reference', 'order_type', 'activity', 'check_pretranslated', 'source_language', 'target_language', 'due_on', 'due_time', 'due_timezone', 'instructions', 'project_manager_id'])]
+#[Fillable(['title', 'client_reference', 'source_language', 'target_language', 'due_on', 'due_time', 'due_timezone', 'instructions', 'project_manager_id'])]
 class TranslationJob extends Model
 {
     /** @use HasFactory<TranslationJobFactory> */
@@ -25,10 +26,7 @@ class TranslationJob extends Model
     {
         return [
             'status' => JobStatus::class,
-            'raw_lines' => 'array',
-            'rev1_lines' => 'integer',
             'due_on' => 'date',
-            'check_pretranslated' => 'boolean',
             'assigned_at' => 'datetime',
             'accepted_at' => 'datetime',
             'reviewed_at' => 'datetime',
@@ -64,6 +62,38 @@ class TranslationJob extends Model
     }
 
     /**
+     * @return HasMany<JobOrder, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(JobOrder::class)->orderBy('position');
+    }
+
+    /**
+     * The order a file belongs to, going by the order number in its name.
+     */
+    public function orderForFileName(string $fileName): ?JobOrder
+    {
+        return $this->orders->first(fn (JobOrder $order): bool => $order->matchesFileName($fileName));
+    }
+
+    /**
+     * Link each file to its order again, after orders were added or changed.
+     */
+    public function relinkFilesToOrders(): void
+    {
+        $this->load('orders');
+
+        foreach ($this->files()->get() as $file) {
+            $orderId = $this->orderForFileName($file->original_name)?->id;
+
+            if ($file->job_order_id !== $orderId) {
+                $file->forceFill(['job_order_id' => $orderId])->save();
+            }
+        }
+    }
+
+    /**
      * @return HasMany<ActivityLog, $this>
      */
     public function activity(): HasMany
@@ -72,13 +102,24 @@ class TranslationJob extends Model
     }
 
     /**
-     * Totals from the Transit packages sent for review (the newest version of each file name).
+     * Totals from the Transit packages sent for review.
      *
      * @return array{files: int, segments: int, words: int, characters: int}|null
      */
     public function sourceStatistics(): ?array
     {
-        $packages = $this->files
+        return self::sumPackageStatistics($this->files);
+    }
+
+    /**
+     * Add up the Transit figures of the source packages, counting only the newest version of each file name.
+     *
+     * @param  Collection<int, JobFile>  $files
+     * @return array{files: int, segments: int, words: int, characters: int}|null
+     */
+    public static function sumPackageStatistics(Collection $files): ?array
+    {
+        $packages = $files
             ->where('kind', FileKind::Source)
             ->whereNotNull('stats')
             ->sortByDesc('version')
@@ -88,12 +129,9 @@ class TranslationJob extends Model
             return null;
         }
 
-        return [
-            'files' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['files'] ?? 0),
-            'segments' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['segments'] ?? 0),
-            'words' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['words'] ?? 0),
-            'characters' => (int) $packages->sum(fn (JobFile $file): int => $file->stats['characters'] ?? 0),
-        ];
+        return collect(['files', 'segments', 'words', 'characters'])
+            ->mapWithKeys(fn (string $key): array => [$key => (int) $packages->sum(fn (JobFile $file): int => $file->stats[$key] ?? 0)])
+            ->all();
     }
 
     /**
@@ -117,41 +155,20 @@ class TranslationJob extends Model
 
     public function hasBillingStatistics(): bool
     {
-        return $this->raw_lines !== null;
+        return $this->orders->contains(fn (JobOrder $order): bool => $order->hasBillingStatistics());
     }
 
     /**
-     * One row per Transit match category: label, rate, raw lines and lines to be billed.
-     *
-     * @return list<array{key: string, label: string, rate: int, footnote: bool, raw: float, billed: float}>
-     */
-    public function billingRows(): array
-    {
-        $rows = [];
-
-        foreach (config('portal.billing_categories') as $key => $category) {
-            $raw = (float) ($this->raw_lines[$key] ?? 0);
-            $rows[] = [
-                'key' => $key,
-                'label' => $category['label'],
-                'rate' => (int) $category['rate'],
-                'footnote' => (bool) $category['service_only_if_billed'],
-                'raw' => $raw,
-                'billed' => round($raw * $category['rate'] / 100, 2),
-            ];
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Total lines to be billed for translation, rounded up to a whole line.
+     * Lines to be billed for translation across all orders (each order rounded up on its own).
      */
     public function translationLinesToBill(): int
     {
-        $total = array_sum(array_column($this->billingRows(), 'billed'));
+        return (int) $this->orders->sum(fn (JobOrder $order): int => $order->translationLinesToBill());
+    }
 
-        return (int) ceil(round($total, 2));
+    public function rev1LinesToBill(): int
+    {
+        return (int) $this->orders->sum(fn (JobOrder $order): int => (int) $order->rev1_lines);
     }
 
     public function languagePair(): string

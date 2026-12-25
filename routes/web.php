@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\JobController;
+use App\Http\Controllers\JobOrderController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\UploadController;
 use Illuminate\Support\Facades\Route;
@@ -32,7 +33,9 @@ Route::middleware(['auth', 'active', 'privacy'])->group(function () {
     Route::get('jobs/create', [JobController::class, 'create'])->name('jobs.create');
     Route::post('jobs', [JobController::class, 'store'])->name('jobs.store');
     Route::get('jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
-    Route::post('jobs/{job}/statistics', [JobController::class, 'updateStatistics'])->name('jobs.statistics');
+    Route::post('jobs/{job}/orders', [JobOrderController::class, 'store'])->name('jobs.orders.store');
+    Route::put('jobs/{job}/orders/{order}', [JobOrderController::class, 'update'])->name('jobs.orders.update');
+    Route::delete('jobs/{job}/orders/{order}', [JobOrderController::class, 'destroy'])->name('jobs.orders.destroy');
     Route::post('jobs/{job}/assign', [JobController::class, 'assign'])->name('jobs.assign');
     Route::post('jobs/{job}/files', [JobController::class, 'addFiles'])->name('jobs.files.store');
     Route::post('jobs/{job}/accept', [JobController::class, 'accept'])->name('jobs.accept');

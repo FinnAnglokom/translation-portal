@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\FileKind;
 use App\Enums\JobStatus;
+use App\Models\JobOrder;
 use App\Models\TranslationJob;
 use App\Models\User;
 use App\Notifications\JobUpdate;
@@ -37,6 +38,7 @@ class JobController extends Controller
         $jobs = TranslationJob::query()
             ->visibleTo($user)
             ->with(['linguist', 'projectManager'])
+            ->withCount('orders')
             ->when($filters['due'] ?? null, fn ($query, $window) => $query->due($window))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when(! isset($filters['status']) && ($filters['show'] ?? 'open') === 'open', fn ($query) => $query->whereIn('status', JobStatus::open()))
@@ -44,7 +46,9 @@ class JobController extends Controller
             ->when($filters['language'] ?? null, fn ($query, $language) => $query->where(fn ($inner) => $inner
                 ->where('source_language', $language)->orWhere('target_language', $language)))
             ->when($filters['q'] ?? null, fn ($query, $search) => $query->where(fn ($inner) => $inner
-                ->where('title', 'like', "%{$search}%")->orWhere('client_reference', 'like', "%{$search}%")))
+                ->where('title', 'like', "%{$search}%")
+                ->orWhere('client_reference', 'like', "%{$search}%")
+                ->orWhereHas('orders', fn ($orders) => $orders->where('order_number', 'like', "%{$search}%"))))
             ->orderByRaw('due_on is null')
             ->orderBy('due_on')
             ->latest()
@@ -76,9 +80,6 @@ class JobController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'client_reference' => ['nullable', 'string', 'max:100'],
-            'order_type' => ['nullable', 'string', 'max:50'],
-            'activity' => ['nullable', 'string', 'max:100'],
-            'check_pretranslated' => ['nullable', 'boolean'],
             'due_time' => ['nullable', 'date_format:H:i'],
             'due_timezone' => ['nullable', Rule::in(array_keys(config('portal.deadline_timezones')))],
             'source_language' => ['nullable', 'string', 'max:20'],
@@ -88,7 +89,8 @@ class JobController extends Controller
             'linguist_id' => ['nullable', Rule::exists('users', 'id')->where('role', 'linguist')->where('is_active', true)],
             'uploads' => ['required', 'array', 'min:1', 'max:20'],
             'uploads.*' => ['required', 'uuid'],
-            ...$this->statisticsRules(),
+            'orders' => ['nullable', 'array', 'max:100'],
+            ...JobOrder::rules('orders.*.'),
         ], ['uploads.required' => 'Add at least one file for review.']);
 
         $user = $request->user();
@@ -116,18 +118,24 @@ class JobController extends Controller
             ]);
         }
 
-        $job = DB::transaction(function () use ($validated, $user, $uploads, $request): TranslationJob {
+        $job = DB::transaction(function () use ($validated, $user, $uploads): TranslationJob {
             $job = TranslationJob::create([
-                ...collect($validated)->only(['title', 'client_reference', 'order_type', 'activity', 'due_on', 'due_time', 'instructions'])->all(),
-                'check_pretranslated' => $request->boolean('check_pretranslated'),
+                ...collect($validated)->only(['title', 'client_reference', 'due_on', 'due_time', 'instructions'])->all(),
                 'due_timezone' => ! empty($validated['due_time']) ? ($validated['due_timezone'] ?? array_key_first(config('portal.deadline_timezones'))) : null,
                 'source_language' => strtoupper($validated['source_language']),
                 'target_language' => strtoupper($validated['target_language']),
                 'project_manager_id' => $user->id,
             ]);
-            $job->forceFill($this->statisticsFrom($validated));
             $job->status = JobStatus::Unassigned;
             $job->save();
+
+            $position = 0;
+            foreach ($validated['orders'] ?? [] as $orderInput) {
+                if (! JobOrder::inputIsEmpty($orderInput)) {
+                    $job->orders()->create([...JobOrder::attributesFromInput($orderInput), 'position' => ++$position]);
+                }
+            }
+            $job->load('orders');
 
             ActivityLogger::log('job_created', "Created job {$job->title}", $job, $user);
 
@@ -149,24 +157,13 @@ class JobController extends Controller
     {
         Gate::authorize('view', $job);
 
-        $job->load(['files.uploader', 'linguist', 'projectManager']);
+        $job->load(['files.uploader', 'orders', 'linguist', 'projectManager']);
 
         return view('jobs.show', [
             'job' => $job,
             'activity' => $job->activity()->with('user')->limit(50)->get(),
             'linguists' => $request->user()->managesJobs() ? User::activeLinguists()->get() : collect(),
         ]);
-    }
-
-    public function updateStatistics(Request $request, TranslationJob $job): RedirectResponse
-    {
-        Gate::authorize('manage', $job);
-
-        $validated = $request->validate($this->statisticsRules());
-        $job->forceFill($this->statisticsFrom($validated))->save();
-        ActivityLogger::log('statistics_updated', 'Updated the statistics and billing details', $job);
-
-        return back()->with('status', 'Statistics saved.');
     }
 
     public function assign(Request $request, TranslationJob $job): RedirectResponse
@@ -295,38 +292,6 @@ class JobController extends Controller
         return back()->with('status', 'Job closed. Its files will be deleted after '.config('portal.retention_days').' days.');
     }
 
-    /**
-     * @return array<string, list<mixed>>
-     */
-    private function statisticsRules(): array
-    {
-        return [
-            'lines' => ['nullable', 'array'],
-            'lines.*' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
-            'rev1_lines' => ['nullable', 'integer', 'min:0', 'max:1000000'],
-        ];
-    }
-
-    /**
-     * Turn the submitted raw lines into the job's stored statistics.
-     *
-     * @param  array<string, mixed>  $validated
-     * @return array{raw_lines: array<string, float>|null, rev1_lines: int|null}
-     */
-    private function statisticsFrom(array $validated): array
-    {
-        $lines = collect(config('portal.billing_categories'))
-            ->keys()
-            ->mapWithKeys(fn (string $key): array => [$key => round((float) ($validated['lines'][$key] ?? 0), 2)]);
-        $hasAny = collect($validated['lines'] ?? [])->filter(fn ($value) => $value !== null && $value !== '')->isNotEmpty()
-            || isset($validated['rev1_lines']);
-
-        return [
-            'raw_lines' => $hasAny ? $lines->all() : null,
-            'rev1_lines' => $hasAny ? (int) ($validated['rev1_lines'] ?? 0) : null,
-        ];
-    }
-
     private function assignTo(TranslationJob $job, User $linguist, User $assignedBy): void
     {
         $job->forceFill([
@@ -343,7 +308,8 @@ class JobController extends Controller
         $linguist->notify(new JobUpdate($job, 'assigned', 'New job for review', array_values(array_filter([
             'You have been asked to review a job. Please accept or decline it in the portal.',
             $job->due_on ? 'Delivery deadline: '.$job->deliveryDeadline() : null,
-            $job->activity ? 'Activity: '.$job->activity : null,
+            $job->orders->count() > 1 ? 'Orders in this job: '.$job->orders->count().' ('.$job->orders->map->displayName()->implode(', ').')' : null,
+            $job->orders->pluck('activity')->filter()->unique()->isNotEmpty() ? 'Activity: '.$job->orders->pluck('activity')->filter()->unique()->implode(', ') : null,
             $job->hasBillingStatistics() ? 'Lines to be billed for translation: '.$job->translationLinesToBill().'. The full statistics are on the job page.' : null,
         ]))));
     }

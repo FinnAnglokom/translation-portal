@@ -154,3 +154,17 @@ tr.row-overdue td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
 .details dd.highlight { color: var(--primary); }
 details.field > summary small { font-weight: 400; color: var(--muted); }
 .table th.num, .table td.num { text-align: right; }
+
+/* Orders */
+.order-block { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 16px; margin: 0 0 14px; display: flex; flex-direction: column; gap: 14px; }
+.order-block legend { font-weight: 700; padding: 0 6px; }
+.order-block legend .link-button { font-weight: 400; margin-left: 8px; }
+.orders-summary td, .orders-summary th { vertical-align: top; }
+.orders-summary tfoot td { background: #dff3e4; color: #145c32; font-weight: 700; }
+.order-card h3 { margin: 0 0 10px; }
+.order-card .details { grid-template-columns: 200px 1fr; }
+.order-card + .order-card { margin-top: 0; }
+.order-files { margin: 8px 0 0; padding-left: 18px; }
+.footnotes { margin: -6px 0 18px; font-size: .9em; }
+.orders-field .hint { font-weight: 400; }
+.order-card > summary h2 { display: inline; }

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\JobFile;
+use App\Models\JobOrder;
 use App\Models\TranslationJob;
 use App\Models\UploadSession;
 use App\Models\User;
@@ -30,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Route::model('job', TranslationJob::class);
         Route::model('file', JobFile::class);
+        Route::model('order', JobOrder::class);
         Route::model('upload', UploadSession::class);
 
         Gate::define('manage-jobs', fn (User $user): bool => $user->managesJobs());

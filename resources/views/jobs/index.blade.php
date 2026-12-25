@@ -53,7 +53,7 @@
             <tbody>
                 @foreach ($jobs as $job)
                     <tr @class(['row-overdue' => $job->isOverdue()])>
-                        <td><a href="{{ route('jobs.show', $job) }}"><strong>{{ $job->title }}</strong></a>@if ($job->client_reference)<div class="muted">{{ $job->client_reference }}</div>@endif</td>
+                        <td><a href="{{ route('jobs.show', $job) }}"><strong>{{ $job->title }}</strong></a>@if ($job->client_reference || $job->orders_count > 1)<div class="muted">{{ collect([$job->client_reference, $job->orders_count > 1 ? $job->orders_count.' orders' : null])->filter()->implode(' · ') }}</div>@endif</td>
                         <td>{{ $job->languagePair() }}</td>
                         <td><span class="badge badge-{{ $job->status->value }}">{{ $job->status->label() }}</span></td>
                         @unless (auth()->user()->isLinguist())<td>{{ $job->linguist?->name ?? '—' }}</td>@endunless
