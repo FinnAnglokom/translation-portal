@@ -61,6 +61,7 @@ class JobController extends Controller
         return view('jobs.index', [
             'jobs' => $jobs,
             'deadlines' => $deadlines,
+            'closedCount' => TranslationJob::query()->visibleTo($user)->where('status', JobStatus::Closed)->count(),
             'filters' => $filters,
             'linguists' => $user->managesJobs() ? User::activeLinguists()->get() : collect(),
         ]);

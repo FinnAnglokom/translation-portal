@@ -23,7 +23,7 @@
         @endif
     </nav>
 
-    <form class="filters" method="GET">
+    <form class="filters" method="GET" data-auto-filter>
         <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search title or order number">
         <select name="status">
             <option value="">All open jobs</option>
@@ -44,7 +44,18 @@
     </form>
 
     @if ($jobs->isEmpty())
-        <div class="card empty">No jobs here yet.</div>
+        <div class="card empty">
+            @if ($filters['status'] ?? null)
+                No {{ strtolower(App\Enums\JobStatus::from($filters['status'])->label()) }} jobs match.
+            @elseif (($filters['show'] ?? 'open') === 'open' && ! array_filter(\Illuminate\Support\Arr::except($filters, ['show'])))
+                No open jobs right now.
+            @else
+                No jobs match.
+            @endif
+            @if ($closedCount > 0 && ($filters['status'] ?? null) !== 'closed')
+                <a href="{{ route('jobs.index', ['status' => 'closed', 'q' => $filters['q'] ?? null]) }}">Show {{ $closedCount }} closed {{ Str::plural('job', $closedCount) }}</a>
+            @endif
+        </div>
     @else
         <table class="table">
             <thead>
@@ -65,3 +76,11 @@
         {{ $jobs->links('partials.pagination') }}
     @endif
 @endsection
+
+@push('scripts')
+    <script>
+        document.querySelectorAll('[data-auto-filter] select').forEach((select) => {
+            select.addEventListener('change', () => select.form.submit());
+        });
+    </script>
+@endpush
